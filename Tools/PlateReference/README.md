@@ -153,9 +153,10 @@ switching. The same button is available in the Game view in Play mode when
 the Editor backend supports HDR output. On Windows, DirectX 11 supports HDR
 output in the Player, while DirectX 12 also supports it in the Editor.
 
-In the Windows Player, left-drag to tilt the plate. The light rig and
-camera stay fixed during the drag, and the plate stays tilted when you release.
-Use the mouse wheel to zoom the camera (0.75×–3×).
+In the Windows Player, choose **Plate**, **Light**, or **View**, then
+left-drag to tilt the plate, rotate the light rig, or orbit the camera around
+the plate. Each retains its position when you switch modes. Use the mouse
+wheel to zoom the camera (0.75×–3×).
 
 While the plate camera is outputting HDR, its runtime profile bypasses the
 SDR tone curve and retains Bloom and color grading. Returning to SDR restores

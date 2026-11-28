@@ -41,7 +41,11 @@ namespace LocalSkyLighting {
         InputAction mouseButton;
         Mouse dragMouse;
         Vector2 previousDragPosition;
+        DragTarget dragTarget;
         Vector2 plateTilt;
+        Vector2 viewTilt;
+        Vector3 restingViewPosition;
+        Quaternion restingViewRotation;
         Quaternion restingPlateRotation;
         bool hdrOutputActive;
         Tonemapping hdrTonemapping;
@@ -59,6 +63,10 @@ namespace LocalSkyLighting {
 #if !UNITY_WEBGL || UNITY_EDITOR
             if (!Application.isPlaying) return;
             if (plate != null) restingPlateRotation = plate.transform.localRotation;
+            if (plateCamera != null) {
+                restingViewPosition = plateCamera.transform.position;
+                restingViewRotation = plateCamera.transform.rotation;
+            }
             mouseButton = new InputAction(type: InputActionType.Button, binding: "<Mouse>/leftButton");
             mouseButton.performed += OnMousePressed;
             mouseButton.canceled += OnMouseReleased;
@@ -78,6 +86,9 @@ namespace LocalSkyLighting {
             if (plateTilt != Vector2.zero && plate != null) plate.transform.localRotation = restingPlateRotation;
             plateTilt = Vector2.zero;
             rigToPlate = Quaternion.identity;
+            if (viewTilt != Vector2.zero && plateCamera != null)
+                plateCamera.transform.SetPositionAndRotation(restingViewPosition, restingViewRotation);
+            viewTilt = Vector2.zero;
         }
 
         void OnApplicationFocus(bool focused) {
@@ -105,6 +116,8 @@ namespace LocalSkyLighting {
 
         void OnGUI() {
             if (!Application.isPlaying) return;
+            for (int i = 0; i < DragLabels.Length; i++)
+                GUI.Toggle(DragButtonRect(i), (int)dragTarget == i, DragLabels[i], GUI.skin.button);
             var output = HDROutputSettings.main;
             var canSwitch = CanSwitchHdr(output);
             var pending = canSwitch && output.HDRModeChangeRequested;
@@ -220,7 +233,13 @@ namespace LocalSkyLighting {
         void OnMousePressed(InputAction.CallbackContext context) {
             if (!Application.isFocused || context.control.device is not Mouse mouse) return;
             var position = mouse.position.ReadValue();
-            if (!HdrButtonRect.Contains(new Vector2(position.x, Screen.height - position.y))) {
+            var guiPosition = new Vector2(position.x, Screen.height - position.y);
+            for (int i = 0; i < DragLabels.Length; i++) {
+                if (!DragButtonRect(i).Contains(guiPosition)) continue;
+                dragTarget = (DragTarget)i;
+                return;
+            }
+            if (!HdrButtonRect.Contains(guiPosition)) {
                 dragMouse = mouse;
                 previousDragPosition = position;
                 return;
@@ -241,9 +260,44 @@ namespace LocalSkyLighting {
             var position = dragMouse.position.ReadValue();
             if (position == previousDragPosition) return;
             var degreesPerPixel = 2 * TiltLimit / Mathf.Max(1, Mathf.Min(Screen.width, Screen.height));
-            SetPlateTilt(plateTilt + (position - previousDragPosition) * degreesPerPixel);
+            ApplyDrag((position - previousDragPosition) * degreesPerPixel);
             previousDragPosition = position;
         }
+
+        void ApplyDrag(Vector2 delta) {
+            switch (dragTarget) {
+                case DragTarget.Plate:
+                    SetPlateTilt(plateTilt + delta);
+                    break;
+                case DragTarget.Light:
+                    tilt = ClampTilt(tilt - delta);
+                    lightingDirty = true;
+                    break;
+                case DragTarget.View:
+                    OrbitView(viewTilt + delta);
+                    break;
+            }
+        }
+
+        void OrbitView(Vector2 angles) {
+            if (plate == null || plateCamera == null) return;
+            var nextTilt = ClampTilt(angles);
+            if (nextTilt == viewTilt) return;
+            viewTilt = nextTilt;
+            if (viewTilt == Vector2.zero) {
+                plateCamera.transform.SetPositionAndRotation(restingViewPosition, restingViewRotation);
+                return;
+            }
+
+            var up = restingViewRotation * Vector3.up;
+            var right = restingViewRotation * Vector3.right;
+            var orbit = Quaternion.AngleAxis(-viewTilt.x, up) * Quaternion.AngleAxis(viewTilt.y, right);
+            var center = plate.transform.position;
+            var offset = orbit * (restingViewPosition - center);
+            plateCamera.transform.SetPositionAndRotation(center + offset, Quaternion.LookRotation(-offset, orbit * up));
+        }
+
+        static Rect DragButtonRect(int index) => new Rect(12 + index * 74, 12, 70, 32);
 
         void SetPlateTilt(Vector2 angles) {
             if (plate == null || plateCamera == null) return;
@@ -251,10 +305,13 @@ namespace LocalSkyLighting {
             if (nextTilt == plateTilt) return;
             plateTilt = nextTilt;
             var plateTransform = plate.transform;
-            var cameraTransform = plateCamera.transform;
             var parent = plateTransform.parent;
-            var up = parent != null ? parent.InverseTransformDirection(cameraTransform.up) : cameraTransform.up;
-            var right = parent != null ? parent.InverseTransformDirection(cameraTransform.right) : cameraTransform.right;
+            var up = restingViewRotation * Vector3.up;
+            var right = restingViewRotation * Vector3.right;
+            if (parent != null) {
+                up = parent.InverseTransformDirection(up);
+                right = parent.InverseTransformDirection(right);
+            }
             var orientation = Quaternion.AngleAxis(-plateTilt.x, up) * Quaternion.AngleAxis(plateTilt.y, right)
                 * restingPlateRotation;
             plateTransform.localRotation = orientation;
@@ -373,6 +430,10 @@ namespace LocalSkyLighting {
         static readonly int ProjectionUp = Shader.PropertyToID("_ProjectionUp");
         static readonly int ProjectionFalloffScale = Shader.PropertyToID("_ProjectionFalloffScale");
         static readonly int LightRadiance = Shader.PropertyToID("_LightRadiance");
+#if !UNITY_WEBGL || UNITY_EDITOR
+        enum DragTarget { Plate, Light, View }
+        static readonly string[] DragLabels = { "Plate", "Light", "View" };
+#endif
         const float TiltLimit = 24f;
         const float MinZoom = .75f;
         const float MaxZoom = 3f;
