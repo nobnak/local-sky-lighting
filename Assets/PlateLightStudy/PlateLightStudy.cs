@@ -43,7 +43,7 @@ namespace LocalSkyLighting {
         Vector2 previousDragPosition;
         DragTarget dragTarget;
         Vector2 plateTilt;
-        Vector2 viewTilt;
+        bool viewPanned;
         Vector3 restingViewPosition;
         Quaternion restingViewRotation;
         Quaternion restingPlateRotation;
@@ -86,9 +86,8 @@ namespace LocalSkyLighting {
             if (plateTilt != Vector2.zero && plate != null) plate.transform.localRotation = restingPlateRotation;
             plateTilt = Vector2.zero;
             rigToPlate = Quaternion.identity;
-            if (viewTilt != Vector2.zero && plateCamera != null)
-                plateCamera.transform.SetPositionAndRotation(restingViewPosition, restingViewRotation);
-            viewTilt = Vector2.zero;
+            if (viewPanned && plateCamera != null) plateCamera.transform.position = restingViewPosition;
+            viewPanned = false;
         }
 
         void OnApplicationFocus(bool focused) {
@@ -259,42 +258,32 @@ namespace LocalSkyLighting {
             if (dragMouse == null || !Application.isFocused) return;
             var position = dragMouse.position.ReadValue();
             if (position == previousDragPosition) return;
-            var degreesPerPixel = 2 * TiltLimit / Mathf.Max(1, Mathf.Min(Screen.width, Screen.height));
-            ApplyDrag((position - previousDragPosition) * degreesPerPixel);
+            ApplyDrag(position - previousDragPosition);
             previousDragPosition = position;
         }
 
-        void ApplyDrag(Vector2 delta) {
-            switch (dragTarget) {
-                case DragTarget.Plate:
-                    SetPlateTilt(plateTilt + delta);
-                    break;
-                case DragTarget.Light:
-                    tilt = ClampTilt(tilt - delta);
-                    lightingDirty = true;
-                    break;
-                case DragTarget.View:
-                    OrbitView(viewTilt + delta);
-                    break;
-            }
-        }
-
-        void OrbitView(Vector2 angles) {
-            if (plate == null || plateCamera == null) return;
-            var nextTilt = ClampTilt(angles);
-            if (nextTilt == viewTilt) return;
-            viewTilt = nextTilt;
-            if (viewTilt == Vector2.zero) {
-                plateCamera.transform.SetPositionAndRotation(restingViewPosition, restingViewRotation);
+        void ApplyDrag(Vector2 pixels) {
+            if (dragTarget == DragTarget.View) {
+                PanView(pixels);
                 return;
             }
 
-            var up = restingViewRotation * Vector3.up;
-            var right = restingViewRotation * Vector3.right;
-            var orbit = Quaternion.AngleAxis(-viewTilt.x, up) * Quaternion.AngleAxis(viewTilt.y, right);
-            var center = plate.transform.position;
-            var offset = orbit * (restingViewPosition - center);
-            plateCamera.transform.SetPositionAndRotation(center + offset, Quaternion.LookRotation(-offset, orbit * up));
+            var degreesPerPixel = 2 * TiltLimit / Mathf.Max(1, Mathf.Min(Screen.width, Screen.height));
+            var delta = pixels * degreesPerPixel;
+            if (dragTarget == DragTarget.Plate) {
+                SetPlateTilt(plateTilt + delta);
+                return;
+            }
+            tilt = ClampTilt(tilt - delta);
+            lightingDirty = true;
+        }
+
+        void PanView(Vector2 pixels) {
+            if (plateCamera == null) return;
+            var view = plateCamera.transform;
+            var unitsPerPixel = 2 * plateCamera.orthographicSize / Mathf.Max(1, plateCamera.pixelHeight);
+            view.position -= unitsPerPixel * (pixels.x * view.right + pixels.y * view.up);
+            viewPanned = true;
         }
 
         static Rect DragButtonRect(int index) => new Rect(12 + index * 74, 12, 70, 32);

@@ -154,8 +154,8 @@ the Editor backend supports HDR output. On Windows, DirectX 11 supports HDR
 output in the Player, while DirectX 12 also supports it in the Editor.
 
 In the Windows Player, choose **Plate**, **Light**, or **View**, then
-left-drag to tilt the plate, rotate the light rig, or orbit the camera around
-the plate. Each retains its position when you switch modes. Use the mouse
+left-drag to tilt the plate, rotate the light rig, or pan the camera parallel
+to the screen. Each retains its position when you switch modes. Use the mouse
 wheel to zoom the camera (0.75×–3×).
 
 While the plate camera is outputting HDR, its runtime profile bypasses the
