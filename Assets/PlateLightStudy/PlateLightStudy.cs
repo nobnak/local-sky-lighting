@@ -47,6 +47,11 @@ namespace LocalSkyLighting {
         Vector3 restingViewPosition;
         Quaternion restingViewRotation;
         Quaternion restingPlateRotation;
+#if UNITY_STANDALONE_WIN
+        float perspectiveDepth;
+        float originalFieldOfView;
+        bool originalOrthographic;
+#endif
         bool hdrOutputActive;
         Tonemapping hdrTonemapping;
         VolumeProfile hdrProfile;
@@ -67,6 +72,9 @@ namespace LocalSkyLighting {
                 restingViewPosition = plateCamera.transform.position;
                 restingViewRotation = plateCamera.transform.rotation;
             }
+#if UNITY_STANDALONE_WIN
+            EnableDesktopPerspective();
+#endif
             mouseButton = new InputAction(type: InputActionType.Button, binding: "<Mouse>/leftButton");
             mouseButton.performed += OnMousePressed;
             mouseButton.canceled += OnMouseReleased;
@@ -88,6 +96,13 @@ namespace LocalSkyLighting {
             rigToPlate = Quaternion.identity;
             if (viewPanned && plateCamera != null) plateCamera.transform.position = restingViewPosition;
             viewPanned = false;
+#if UNITY_STANDALONE_WIN
+            if (perspectiveDepth > 0 && plateCamera != null) {
+                plateCamera.orthographic = originalOrthographic;
+                plateCamera.fieldOfView = originalFieldOfView;
+            }
+            perspectiveDepth = 0;
+#endif
         }
 
         void OnApplicationFocus(bool focused) {
@@ -132,7 +147,7 @@ namespace LocalSkyLighting {
 #endif
 
         void LateUpdate() {
-            if (plateCamera != null) plateCamera.orthographicSize = 3.1f / (Mathf.Min(plateCamera.aspect, 640f / 382f) * zoom);
+            if (plateCamera != null) UpdateCameraFraming();
             if (plate == null || (!lightingDirty && referencePhase != 0)) return;
             UpdateSpotlight();
             lightingDirty = false;
@@ -281,7 +296,7 @@ namespace LocalSkyLighting {
         void PanView(Vector2 pixels) {
             if (plateCamera == null) return;
             var view = plateCamera.transform;
-            var unitsPerPixel = 2 * plateCamera.orthographicSize / Mathf.Max(1, plateCamera.pixelHeight);
+            var unitsPerPixel = 2 * ViewHalfHeight / Mathf.Max(1, plateCamera.pixelHeight);
             view.position -= unitsPerPixel * (pixels.x * view.right + pixels.y * view.up);
             viewPanned = true;
         }
@@ -351,6 +366,33 @@ namespace LocalSkyLighting {
 #endif
 
         #region drawing
+        float ViewHalfHeight => 3.1f / (Mathf.Min(plateCamera.aspect, 640f / 382f) * zoom);
+
+        void UpdateCameraFraming() {
+            var halfHeight = ViewHalfHeight;
+#if UNITY_STANDALONE_WIN
+            if (perspectiveDepth > 0) {
+                plateCamera.fieldOfView = 2 * Mathf.Atan(halfHeight / perspectiveDepth) * Mathf.Rad2Deg;
+                return;
+            }
+#endif
+            plateCamera.orthographicSize = halfHeight;
+        }
+
+#if UNITY_STANDALONE_WIN
+        void EnableDesktopPerspective() {
+            if (plate == null || plateCamera == null) return;
+            var cameraTransform = plateCamera.transform;
+            var depth = Vector3.Dot(plate.transform.position - cameraTransform.position, cameraTransform.forward);
+            if (depth <= 0) return;
+            originalOrthographic = plateCamera.orthographic;
+            originalFieldOfView = plateCamera.fieldOfView;
+            perspectiveDepth = depth;
+            plateCamera.orthographic = false;
+            UpdateCameraFraming();
+        }
+#endif
+
         static Vector2 ClampTilt(Vector2 value) => new Vector2(
             Mathf.Clamp(value.x, -TiltLimit, TiltLimit), Mathf.Clamp(value.y, -TiltLimit, TiltLimit));
 

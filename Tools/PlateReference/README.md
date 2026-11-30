@@ -156,7 +156,9 @@ output in the Player, while DirectX 12 also supports it in the Editor.
 In the Windows Player, choose **Plate**, **Light**, or **View**, then
 left-drag to tilt the plate, rotate the light rig, or pan the camera parallel
 to the screen. Each retains its position when you switch modes. Use the mouse
-wheel to zoom the camera (0.75×–3×).
+wheel to zoom the camera (0.75×–3×). The Windows Player uses perspective
+with a vertical field of view matched to the initial orthographic framing
+at the plate plane. Panning keeps the camera rotation and depth fixed.
 
 While the plate camera is outputting HDR, its runtime profile bypasses the
 SDR tone curve and retains Bloom and color grading. Returning to SDR restores
