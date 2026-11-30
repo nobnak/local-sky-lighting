@@ -116,8 +116,7 @@ namespace LocalSkyLighting {
             plate.sharedMaterials = new[] { bowl, rim };
 
             var camera = new GameObject("Camera").AddComponent<Camera>();
-            var viewAngle = Quaternion.Euler(-24, 0, 0);
-            camera.transform.SetPositionAndRotation(viewAngle * new Vector3(0, 0, -7), viewAngle);
+            camera.transform.SetPositionAndRotation(new Vector3(0, 0, -7), Quaternion.identity);
             camera.orthographic = true;
             camera.orthographicSize = 1.85f;
             camera.clearFlags = CameraClearFlags.SolidColor;
@@ -138,7 +137,8 @@ namespace LocalSkyLighting {
             serialized.FindProperty("spotlight").boxedValue = spotlight;
             var emitters = serialized.FindProperty("emitters");
             emitters.arraySize = data.lights.Length;
-            var reflectionAngle = Quaternion.Inverse(viewAngle);
+            // Keep the authored rig orientation independent of the initial camera pose.
+            var reflectionAngle = Quaternion.Euler(24, 0, 0);
             for (int i = 0; i < data.lights.Length; i++) {
                 var emitter = data.lights[i];
                 if (emitter.name == "Warm field") emitter.power *= 1.65f;

@@ -108,8 +108,8 @@ the orientation of the anisotropic lobe over the sharper mirror lobe.
 The shader integrates the mirror and anisotropic reflection lobes over
 the rectangular emitters in the original light rig. A shared projection
 mask controls where these reflections appear and how bright they are.
-The view is fixed at 24 degrees from the plate normal to approximate the
-opening shot. Tilting the phone moves the mask and rotates the light rig.
+The default camera looks straight at the center along the plate normal.
+Tilting the phone moves the mask and rotates the light rig.
 Turning the phone horizontally rotates the light rig around the plate normal
 in the opposite direction, keeping the plate and view fixed. Both motions use
 the phone pose captured at startup or by the reset button as their reference.
